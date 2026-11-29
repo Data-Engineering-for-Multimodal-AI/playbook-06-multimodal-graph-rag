@@ -134,45 +134,43 @@ class GraphConstructor:
         """Create Incident nodes in Neo4j"""
         logger.info("Creating Incident nodes...")
         
-        for _, incident in tqdm(self.incidents_df.iterrows(), total=len(self.incidents_df)):
-            # Convert timestamp string to datetime object
-            timestamp = datetime.strptime(incident['timestamp'], '%Y-%m-%dT%H:%M:%S')
-            
-            incident_node = Node(
-                "Incident",
-                incident_id=incident['incident_id'],
-                description=incident['description'],
-                zone=incident['zone'],
-                asset_type=incident['asset_type'],
-                asset_id=incident['asset_id'],
-                timestamp=timestamp.strftime('%Y-%m-%dT%H:%M:%S'),
-                priority=incident['priority'],
-                status=incident['status'],
-                resolution_summary=incident['resolution_summary'] if pd.notna(incident['resolution_summary']) else ""
-            )
-            self.graph.create(incident_node)
-            
-            # Create relationship with Zone
-            query = """
-            MATCH (i:Incident {incident_id: $incident_id}), (z:Zone {zone_id: $zone})
-            CREATE (i)-[:OCCURRED_IN]->(z)
-            """
-            self.graph.run(query, incident_id=incident['incident_id'], zone=incident['zone'])
-            
-            # Find the correct asset using asset_id, asset_type, and zone
-            # Create relationship with Asset using asset_unique_id
-            asset_unique_id = incident['asset_id'] + '_' + incident['asset_type'] + '_' + incident['zone']
-            query = """
-            MATCH (i:Incident {incident_id: $incident_id}), 
-                  (a:Asset {asset_unique_id: $asset_unique_id})
-            CREATE (i)-[:AFFECTS]->(a)
-            """
+        rows = []
+        for _, incident in self.incidents_df.iterrows():
+            timestamp = datetime.strptime(incident["timestamp"], "%Y-%m-%dT%H:%M:%S")
+            properties = {
+                "incident_id": incident["incident_id"],
+                "description": incident["description"],
+                "zone": incident["zone"],
+                "asset_type": incident["asset_type"],
+                "asset_id": incident["asset_id"],
+                "timestamp": timestamp.strftime("%Y-%m-%dT%H:%M:%S"),
+                "priority": incident["priority"],
+                "status": incident["status"],
+                "resolution_summary": (
+                    incident["resolution_summary"] if pd.notna(incident["resolution_summary"]) else ""
+                ),
+            }
+            asset_unique_id = f"{incident['asset_id']}_{incident['asset_type']}_{incident['zone']}"
+            rows.append({"properties": properties, "asset_unique_id": asset_unique_id})
+
+        if rows:
             self.graph.run(
-                query, 
-                incident_id=incident['incident_id'], 
-                asset_unique_id=asset_unique_id
+                """
+                UNWIND $rows AS row
+                CREATE (i:Incident)
+                SET i = row.properties
+                WITH i, row
+                OPTIONAL MATCH (z:Zone {zone_id: row.properties.zone})
+                FOREACH (zone IN CASE WHEN z IS NULL THEN [] ELSE [z] END |
+                    CREATE (i)-[:OCCURRED_IN]->(zone))
+                WITH DISTINCT i, row
+                OPTIONAL MATCH (a:Asset {asset_unique_id: row.asset_unique_id})
+                FOREACH (asset IN CASE WHEN a IS NULL THEN [] ELSE [a] END |
+                    CREATE (i)-[:AFFECTS]->(asset))
+                """,
+                rows=rows,
             )
-        
+
         logger.info("Incident nodes created")
     
     def create_technician_relationships(self):

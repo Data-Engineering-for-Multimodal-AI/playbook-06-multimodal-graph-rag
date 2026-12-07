@@ -50,7 +50,8 @@ class RetrievalSystem:
             query=query,
             zone_filter=zone_filter,
             time_range=time_range,
-            priority_filter=priority_filter
+            priority_filter=priority_filter,
+            top_k=top_k
         )
         
         # Try to get from cache if enabled
@@ -180,4 +181,4 @@ def main():
             print(f"Related incidents: {len(sample['related_incidents'])}")
 
 if __name__ == "__main__":
-    main() 
+    main()

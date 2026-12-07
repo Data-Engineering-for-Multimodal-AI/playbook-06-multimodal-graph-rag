@@ -187,7 +187,7 @@ def test_full_mode_cache_hit(graph):
         cache = EdgeAwareCache()
     service_or_skip(connect, "Redis")
     # Remove only the entry --mode full uses (never flush: the Redis database may hold other data)
-    key = cache.generate_cache_key(query="Tower packet loss", zone_filter="Zone 11")
+    key = cache.generate_cache_key(query="Tower packet loss", zone_filter="Zone 11", top_k=3)
     keys = list(cache.redis_client.scan_iter(f"{key}:*"))
     if keys:
         cache.redis_client.delete(*keys)

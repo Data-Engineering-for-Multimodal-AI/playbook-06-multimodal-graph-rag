@@ -66,7 +66,7 @@ def main():
 
     # The code's key function; it doesn't use the Redis connection, so no Redis is needed here
     def key(q):
-        return EdgeAwareCache.generate_cache_key(None, q, zone_filter="Zone 11")
+        return EdgeAwareCache.generate_cache_key(None, q, zone_filter="Zone 11", top_k=TOP_K)
 
     rules = [("exact (the code)", lambda q: key(q), None),
              ("normalized", lambda q: key(normalize(q)), None)]

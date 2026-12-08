@@ -37,7 +37,8 @@ class EdgeAwareCache:
                          zone_filter: Optional[str] = None,
                          time_range: Optional[Tuple[str, str]] = None,
                          priority_filter: Optional[str] = None,
-                         kind: str = "query") -> str:
+                         kind: str = "query",
+                         top_k: Optional[int] = None) -> str:
         """
         Generate a deterministic cache key based on query parameters
         
@@ -47,6 +48,7 @@ class EdgeAwareCache:
             time_range: Optional time range filter
             priority_filter: Optional priority filter
             kind: Key prefix, one per kind of result ("query", "photos", "resolutions")
+            top_k: Optional number of results requested
             
         Returns:
             A cache key string
@@ -58,6 +60,8 @@ class EdgeAwareCache:
             'time_range': time_range,
             'priority_filter': priority_filter
         }
+        if top_k is not None:
+            query_params['top_k'] = top_k
         
         # Convert to JSON string and hash
         params_json = json.dumps(query_params, sort_keys=True)
@@ -234,4 +238,4 @@ def main():
         print("Cache miss!")
 
 if __name__ == "__main__":
-    main() 
+    main()
